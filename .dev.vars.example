@@ -1,0 +1,5 @@
+# Copy this file to .dev.vars and replace the example values.
+CLOUDFLARE_ACCOUNT_ID=your_cloudflare_account_id
+CLOUDFLARE_API_TOKEN=your_email_sending_api_token
+CONTACT_TO=you@example.com
+CONTACT_FROM=contact@your-domain.com
