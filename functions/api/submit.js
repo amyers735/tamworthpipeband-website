@@ -8,7 +8,13 @@ const json = (body, status = 200) =>
   });
 
 export async function onRequestPost({ request, env }) {
-  if (!env.CLOUDFLARE_API_TOKEN || !env.CLOUDFLARE_ACCOUNT_ID || !env.CONTACT_TO || !env.CONTACT_FROM) {
+  if (
+    !env.CLOUDFLARE_API_TOKEN ||
+    !env.CLOUDFLARE_ACCOUNT_ID ||
+    !env.CONTACT_TO ||
+    !env.CONTACT_FROM ||
+    !env.TURNSTILE_SECRET_KEY
+  ) {
     console.error("Contact form email settings are not configured.");
     return json({ message: "The contact form is temporarily unavailable. Please try again later." }, 503);
   }
@@ -25,6 +31,41 @@ export async function onRequestPost({ request, env }) {
     return json({ message: "Thanks — your message has been sent." });
   }
 
+  // Verify Cloudflare Turnstile before sending an email.
+  const token = String(fields.get("cf-turnstile-response") ?? "");
+
+  if (!token) {
+    return json({ message: "Please complete the security verification." }, 403);
+  }
+
+  let verification;
+  try {
+    const verifyResponse = await fetch(
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          secret: env.TURNSTILE_SECRET_KEY,
+          response: token,
+          remoteip: request.headers.get("CF-Connecting-IP"),
+        }),
+      }
+    );
+
+    if (!verifyResponse.ok) {
+      throw new Error(`Turnstile verification HTTP ${verifyResponse.status}`);
+    }
+
+    verification = await verifyResponse.json();
+  } catch (error) {
+    console.error("Turnstile verification failed:", error);
+    return json({ message: "Security verification is temporarily unavailable. Please try again." }, 502);
+  }
+
+  if (!verification.success) {
+    return json({ message: "Security verification failed. Please try again." }, 403);
+  
   const name = String(fields.get("name") ?? "").trim();
   const email = String(fields.get("email") ?? "").trim();
   const phone = String(fields.get("phone") ?? "").trim();
