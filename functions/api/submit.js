@@ -65,7 +65,8 @@ export async function onRequestPost({ request, env }) {
 
   if (!verification.success) {
     return json({ message: "Security verification failed. Please try again." }, 403);
-  
+  }
+
   const name = String(fields.get("name") ?? "").trim();
   const email = String(fields.get("email") ?? "").trim();
   const phone = String(fields.get("phone") ?? "").trim();
